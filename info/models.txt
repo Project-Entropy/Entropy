@@ -1,0 +1,115 @@
+List of Models Currently Available on This Tier.
+=="For General Conversations Text/Image to Text"
+
+--(GOOGLE GEMINI MODELS)
+1. Gemini 2.5 Flash
+    google/gemini-2.5-flash
+2. Gemini 2.5 Pro
+    google/gemini-2.5-pro
+3. Gemini 2.5 Flash Lite
+    google/gemini-2.5-flash-lite
+4. Gemini Flash Latest
+    google/gemini-flash-latest
+5. Gemini Flash Lite Latest
+    google/gemini-flash-lite-latest
+6. Gemini 3.1 Flash Preview
+    google/gemini-3.1-flash-preview
+7. Gemini 3.1 Flash Lite Preview
+    google/gemini-3.1-flash-lite-preview
+8. Gemini 3.5 Flash
+    google/gemini-3.5-flash
+9. Gemini 3.5 Flash Lite
+    google/gemini-3.5-flash-lite
+10. Gemma 4 26B
+    google/gemma-4-26b-a4b-it
+11. Gemma 4 31B
+    google/gemma-4-31b-it
+12. Gemini 3.1 Flash Lite
+    google/gemini-3.1-flash-lite
+
+--(NVIDIA NIM MODELS - Free Tier from integrate.api.nvidia.com/v1/models)
+
+--- Nemotron Models (NVIDIA) ---
+1. Nemotron 3 Ultra 550B
+    nvidia/nemotron-3-ultra-550b-a55b
+2. Nemotron 3.5 Super VL 120B
+    nvidia/nemotron-3.5-super-vl-120b-a12b
+3. Nemotron 3.5 Lightning 30B
+    nvidia/nemotron-3.5-lightning-30b-a3b
+4. Nemotron 3.5 Bolt E4B
+    nvidia/nemotron-3.5-bolt-e4b
+5. Nemotron 3 Nano Omni 30B Reasoning
+    nvidia/nemotron-3-nano-omni-30b-a3b-reasoning
+
+--- GLM / Z.ai Models ---
+6. GLM 5.3 Flash (Z.ai)
+    z-ai/glm-5.3-flash
+
+--- Kimi / Moonshot Models ---
+7. Kimi K3.1 Pro (1M context, VLM, tools, thinking, structured output)
+    moonshotai/kimi-k3.1-pro
+
+--- Mistral Models ---
+8. Mistral Large 4 1T
+    mistralai/mistral-large-4-1t-a52b
+
+--- Gemma 3 Models (Google on NVIDIA) ---
+9. Gemma 3 12B
+    google/gemma-3-12b-it
+10. Gemma 3 4B
+    google/gemma-3-4b-it
+
+--- Other Chat/Code Models ---
+11. Cosmos Reason2 8B
+    nvidia/cosmos-reason2-8b
+12. Ising Calibration 1.5 31B
+    nvidia/ising-calibration-1.5-31b
+13. Laguna XS 2.1 (Poolside)
+    poolside/laguna-xs-2.1
+14. StarCoder2 15B (BigCode)
+    bigcode/starcoder2-15b
+15. Minimax M3.1 Flash
+    minimaxai/minimax-m3.1-flash
+16. Stepfun Step 5 Preview
+    stepfun-ai/step-5-preview
+
+--- Embedding / Safety / Specialized (Non-Chat) ---
+- Nemotron 3.5 Content Safety
+    nvidia/nemotron-3.5-content-safety
+- Nemotron 3.5 Embed 1B
+    nvidia/nemotron-3.5-embed-1b
+- Nemotron 3.5 Embed 8B
+    nvidia/nemotron-3.5-embed-8b
+- NV Embed QA Mistral 7B v2
+    nvidia/nv-embedqa-mistral-7b-v2
+- NVCLIP
+    nvidia/nvclip
+- Riva Translate 4B Instruct v2
+    nvidia/riva-translate-4b-instruct-v2
+- Llama 3.1 Nemoguard 8B Topic Control
+    nvidia/llama-3.1-nemoguard-8b-topic-control
+- Llama 3.1 Nemotron Safety Guard 8B v3
+    nvidia/llama-3.1-nemotron-safety-guard-8b-v3
+- Llama 3.2 Nemoretriever 1B VLM Embed v1
+    nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1
+- Llama 3.2 NV EmbedQA 1B v1
+    nvidia/llama-3.2-nv-embedqa-1b-v1
+- Embed QA 4
+    nvidia/embed-qa-4
+- AI Synthetic Video Detector
+    nvidia/ai-synthetic-video-detector
+- Snowflake Arctic Embed L
+    snowflake/arctic-embed-l
+- Fastino GLiner2 PII
+    fastino/gliner2-pii
+
+--(MISTRAL MODELS - Direct API)
+None available - all require paid subscription (402 Payment Required)
+
+--(COHERE MODELS)
+None available - no COHERE_API_KEY configured
+
+--(META MODELS)
+None available on NVIDIA endpoint
+
+==TOTAL CHAT MODELS Available -> 28 (12 Google + 16 NVIDIA NIM)

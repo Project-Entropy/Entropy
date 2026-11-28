@@ -1,6 +1,7 @@
 import os
 from dotenv import load_dotenv
 from google import genai
+from coarena_adaptor import coarena_ai
 
 load_dotenv()
 
@@ -35,3 +36,7 @@ def google_ai(provider, model, query):
             }
         except Exception as e:
             print(f"Error occurred: {e}. (ENTROPY) Retrying...")
+            if _ == 1:
+                print("Using Provider Fallback.")
+                fallback_output = coarena_ai(model, query)
+                return fallback_output

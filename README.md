@@ -27,7 +27,7 @@ Client request  ->  Grounding  ->  Router  ->  Registry  ->  Adapter  ->  AI pro
                     auto           the name    the adapter   API (retry)   NVIDIA / Meta
 ```
 
-1. 📨 You pass a model string like `google/gemini-3.7-flash-lite`, a prompt, a grounding mode, and optional fallbacks
+1. 📨 You pass a model string like `google/gemini-3.5-flash`, a prompt, a grounding mode, and optional fallbacks
 2. 🔍 **Grounding** (if enabled) fetches fresh web results and adds them to the prompt
 3. ✂️ The **Router** splits the model string into `provider` and `model`
 4. 📒 The **Registry** maps the provider name to its adapter function
@@ -45,7 +45,7 @@ Search grounding means giving a model fresh web results so its answer rests on f
 |------|--------------|
 | `"off"` | No search. The prompt goes straight to the model |
 | `"on"` | Always search, then add the results to the prompt |
-| `"auto"` | A small classifier model decides whether this prompt needs search |
+| `"auto"` | A small classifier model (Groq gpt-oss-20b) decides whether this prompt needs search |
 
 The response tells you **what you asked for** and **what actually happened**:
 
@@ -61,9 +61,9 @@ The response tells you **what you asked for** and **what actually happened**:
 
 ```json
 {
-  "model": "google/gemini-3.7-flash-lite",
+  "model": "google/gemini-3.5-flash",
   "messages": [{"role": "user", "content": "What are the latest AI developments?"}],
-  "fallbacks": ["mistral/ministral-3b-2512"],
+  "fallbacks": ["nvidia/nemotron-3.5-lightning-30b-a3b"],
   "grounding": "auto"
 }
 ```
@@ -73,8 +73,8 @@ The response tells you **what you asked for** and **what actually happened**:
 ```json
 {
   "id": "en-3f9a1c7b2d4e",
-  "model": "google/gemini-3.7-flash-lite",
-  "used_model": "mistral/ministral-3b-2512",
+  "model": "google/gemini-3.5-flash",
+  "used_model": "nvidia/nemotron-3.5-lightning-30b-a3b",
   "choices": [
     {
       "message": {"role": "assistant", "content": "..."},
@@ -103,27 +103,32 @@ The response tells you **what you asked for** and **what actually happened**:
 
 ```
 project-entropy/
-├── router.py             # Router: grounding, fallback loop, and the JSON output
-├── registory.py          # Registry: provider name -> adapter function
-├── google_adaptor.py     # Google Gemini adapter (REST via requests)
-├── mistral_adaptor.py    # Mistral adapter (official mistralai SDK)
-├── nvidia_adaptor.py     # NVIDIA adapter (OpenAI-compatible SDK)
-├── meta_adaptor.py       # Meta models adapter (OpenAI-compatible SDK)
-├── caller.py             # Classifier call used by grounding "auto"
-├── tavily_grounding.py   # Web search via Tavily
-└── demo.py               # Example request and response
+├── entropy.py              # Main Router: grounding, fallback loop, and JSON output
+├── registory.py            # Registry: provider name -> adapter function
+├── google_adaptor.py       # Google Gemini adapter (REST via requests)
+├── nvidia_adaptor.py       # NVIDIA adapter (OpenAI-compatible SDK)
+├── coarena_adaptor.py      # CoArena adapter (fallback endpoint)
+├── caller.py               # Classifier call used by grounding "auto" (Groq gpt-oss-20b)
+├── tavily_grounding.py     # Web search via Tavily
+├── demo.py                 # Example request and response
+├── bench.py                # 20-case benchmark harness (grounding accuracy, latency, fallback rate)
+├── probe.py                # Parallel model availability probing
+├── probe2.py               # Serial re-probe for quota/503 models
+├── info/models.txt         # Current tier-available models per provider
+└── bench_results.json      # Latest benchmark run output
 ```
 
 ---
 
 ## 🔌 Supported Providers
 
-| Provider | Prefix | How it's called |
-|----------|--------|-----------------|
-| 🔵 Google Gemini | `google/` | REST API with `requests` |
-| 🟠 Mistral | `mistral/` | Official `mistralai` SDK |
-| 🟢 NVIDIA | `nvidia/` | OpenAI-compatible SDK |
-| 🟣 Meta | `meta/` | OpenAI-compatible SDK (through NVIDIA's endpoint) |
+| Provider | Prefix | How it's called | Models Available |
+|----------|--------|-----------------|------------------|
+| 🔵 Google Gemini | `google/` | REST API with `requests` | 12 (see `info/models.txt`) |
+| 🟢 NVIDIA NIM | `nvidia/` | OpenAI-compatible SDK | 16 chat + 13 specialized |
+| 🟣 CoArena | `coarena/` | OpenAI-compatible SDK | Fallback endpoint |
+
+> **Note:** Mistral and Meta models are currently not available on this tier (Mistral requires paid subscription, Meta endpoint not accessible).
 
 ---
 
@@ -139,7 +144,7 @@ cd project-entropy
 ### 2. Install dependencies
 
 ```bash
-pip install requests python-dotenv mistralai openai tavily-python
+pip install requests python-dotenv openai tavily-python
 ```
 
 ### 3. Add your API keys
@@ -148,10 +153,10 @@ Create a `.env` file in the project root:
 
 ```
 GEMINI_API_KEY=your-gemini-key
-MISTRAL_API_KEY=your-mistral-key
 NVIDIA_API_KEY=your-nvidia-key
-META_API_KEY=your-meta-key
+COARENA_API_KEY=your-coarena-key
 TAVILY_API_KEY=your-tavily-key
+GROQ_API_KEY=your-groq-key      # Required for grounding: "auto"
 ```
 
 🔐 Never commit your `.env` file. Make sure it is listed in `.gitignore`.
@@ -160,16 +165,16 @@ TAVILY_API_KEY=your-tavily-key
 
 ```python
 import json
-from router import Router
+from entropy import Entropy
 
 payload = {
-    "model": "google/gemini-3.7-flash-lite",
+    "model": "google/gemini-3.5-flash",
     "messages": [{"role": "user", "content": "What are the latest AI developments?"}],
-    "fallbacks": ["mistral/ministral-3b-2512"],
+    "fallbacks": ["nvidia/nemotron-3.5-lightning-30b-a3b"],
     "grounding": "auto",
 }
 
-result = Router(
+result = Entropy(
     payload["model"],
     payload["messages"][0]["content"],
     payload["grounding"],
@@ -179,7 +184,7 @@ result = Router(
 print(json.dumps(result.output, indent=2))
 ```
 
-🏷️ Model names are examples. Use any model your provider currently offers.
+🏷️ Model names are examples. Use any model your provider currently offers. See `info/models.txt` for current tier availability.
 
 ---
 
@@ -190,6 +195,38 @@ print(json.dumps(result.output, indent=2))
 - 🏷️ The response shows which model answered (`used_model`) and whether a fallback was used (`fallback_used`)
 
 Tip: put fallbacks on a **different provider**, since an overloaded provider is often overloaded for all of its models.
+
+---
+
+## 📊 Benchmarking & Evaluation
+
+Run the 20-case benchmark to measure grounding accuracy, latency, and fallback rates:
+
+```bash
+python bench.py
+```
+
+Outputs:
+- **Grounding decision accuracy** (TP/TN/FP/FN on 20 hand-labeled cases)
+- **Answer rate** (primary model vs fallback)
+- **Average latency** per model
+- Results saved to `bench_results.json`
+
+Latest run: **100% grounding accuracy** (11 TP, 9 TN, 0 FP, 0 FN), **100% answer rate**, **5% fallback rate**.
+
+---
+
+## 🔍 Model Probing
+
+Check which models are actually available on your current tier:
+
+```bash
+python probe.py all        # Parallel probe (Google, NVIDIA, Mistral)
+python probe2.py google    # Serial re-probe for quota/503 models
+python probe2.py nvidia    # Serial re-probe for timeout/empty models
+```
+
+Results written to `info/models.txt` with per-provider breakdown.
 
 ---
 
@@ -208,9 +245,8 @@ Tip: put fallbacks on a **different provider**, since an overloaded provider is 
    ```python
    ADAPTORS = {
        "google": google_ai,
-       "mistral": mistral_ai,
        "nvidia": nvidia_ai,
-       "meta": meta_ai,
+       "coarena": coarena_ai,
        "yourprovider": yourprovider_ai,
    }
    ```
@@ -223,10 +259,12 @@ Tip: put fallbacks on a **different provider**, since an overloaded provider is 
 
 - [x] Router with `provider/model` parsing
 - [x] Provider registry
-- [x] Google, Mistral, NVIDIA, and Meta adapters
+- [x] Google, NVIDIA, and CoArena adapters
 - [x] 🔁 Retry on temporary errors and 🛟 fallback across models
 - [x] 📦 Standard JSON request and response format
 - [x] 🕵️ Auto-grounding: `grounding: "off" | "on" | "auto"`
+- [x] 📊 Benchmark harness with grounding accuracy metrics
+- [x] 🔍 Model availability probing scripts
 - [ ] 🧪 Evaluation set to measure how accurately the grounding decision is made
 - [ ] ⚡ Run grounding once before the fallback loop
 - [ ] 📎 Return the sources used for grounding in the response
