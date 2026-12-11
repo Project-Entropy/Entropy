@@ -103,32 +103,27 @@ The response tells you **what you asked for** and **what actually happened**:
 
 ```
 project-entropy/
-├── entropy.py              # Main Router: grounding, fallback loop, and JSON output
-├── registory.py            # Registry: provider name -> adapter function
-├── google_adaptor.py       # Google Gemini adapter (REST via requests)
-├── nvidia_adaptor.py       # NVIDIA adapter (OpenAI-compatible SDK)
-├── coarena_adaptor.py      # CoArena adapter (fallback endpoint)
-├── caller.py               # Classifier call used by grounding "auto" (Groq gpt-oss-20b)
-├── tavily_grounding.py     # Web search via Tavily
-├── demo.py                 # Example request and response
-├── bench.py                # 20-case benchmark harness (grounding accuracy, latency, fallback rate)
-├── probe.py                # Parallel model availability probing
-├── probe2.py               # Serial re-probe for quota/503 models
-├── info/models.txt         # Current tier-available models per provider
-└── bench_results.json      # Latest benchmark run output
+├── router.py             # Router: grounding, fallback loop, and the JSON output
+├── registory.py          # Registry: provider name -> adapter function
+├── google_adaptor.py     # Google Gemini adapter (REST via google-genai SDK)
+├── mistral_adaptor.py    # Mistral adapter (official mistralai SDK)
+├── nvidia_adaptor.py     # NVIDIA adapter (OpenAI-compatible SDK)
+├── meta_adaptor.py       # Meta models adapter (OpenAI-compatible SDK via NVIDIA)
+├── caller.py             # Classifier call used by grounding "auto"
+├── tavily_grounding.py   # Web search via Tavily
+└── demo.py               # Example request and response
 ```
 
 ---
 
 ## 🔌 Supported Providers
 
-| Provider | Prefix | How it's called | Models Available |
-|----------|--------|-----------------|------------------|
-| 🔵 Google Gemini | `google/` | REST API with `requests` | 12 (see `info/models.txt`) |
-| 🟢 NVIDIA NIM | `nvidia/` | OpenAI-compatible SDK | 16 chat + 13 specialized |
-| 🟣 CoArena | `coarena/` | OpenAI-compatible SDK | Fallback endpoint |
-
-> **Note:** Mistral and Meta models are currently not available on this tier (Mistral requires paid subscription, Meta endpoint not accessible).
+| Provider | Prefix | How it's called |
+|----------|--------|-----------------|
+| 🔵 Google Gemini | `google/` | REST API with `google-genai` SDK |
+| 🟠 Mistral | `mistral/` | Official `mistralai` SDK |
+| 🟢 NVIDIA | `nvidia/` | OpenAI-compatible SDK (NVIDIA endpoint) |
+| 🟣 Meta | `meta/` | OpenAI-compatible SDK (through NVIDIA's endpoint) |
 
 ---
 
@@ -144,7 +139,7 @@ cd project-entropy
 ### 2. Install dependencies
 
 ```bash
-pip install requests python-dotenv openai tavily-python
+pip install requests python-dotenv mistralai openai tavily-python google-genai
 ```
 
 ### 3. Add your API keys
@@ -273,6 +268,30 @@ Results written to `info/models.txt` with per-provider breakdown.
 - [ ] 🌊 Streaming responses (SSE)
 - [ ] 🔑 API key authentication, quotas, and rate limiting
 - [ ] 📊 Usage and cost logging
+- [ ] 🛡️ Structured error codes (see [Error Catalog](#-error-catalog-preview))
+
+---
+
+## 🛡️ Error Catalog (Preview)
+
+Project Entropy uses a unified error format that extends the existing response shape so clients can handle failures uniformly:
+
+```json
+{
+  "error_id": "08",
+  "text": "Provider unreachable after retries",
+  "operation_status": "Request Failed",
+  "entropy": {
+    "provider": "nvidia",
+    "model": "nemotron-3-ultra",
+    "stage": "provider",
+    "retryable": true,
+    "candidates_tried": [...]
+  }
+}
+```
+
+Each error code maps to exactly one router action: `fail` (stop), `retry` (same model), `fallback` (next candidate), or `degrade` (continue without optional feature). See the full [Error Catalog](docs/ERROR_CATALOG.md) for all codes and actions.
 
 ---
 
@@ -280,9 +299,7 @@ Results written to `info/models.txt` with per-provider breakdown.
 
 Contributions, ideas, and issues are welcome! This is a learning-in-public project, so beginner-friendly PRs (new adapters, tests, docs) are especially appreciated. 💙
 
-1. Fork the repo
-2. Create a branch: `git checkout -b feature/my-feature`
-3. Commit your changes and open a pull request
+See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
 
 ---
 
