@@ -2,7 +2,7 @@
 
 > One interface, many AI providers, and a built-in brain that decides when your prompt needs live web search.
 
-An open-source, OpenRouter-style gateway written in plain Python. You send one request in the format `provider/model`, and the gateway routes it to the right provider through a small adapter layer. It retries on temporary failures, falls back to other models, and returns one standard JSON response no matter which provider answered.
+An open-source, OpenRouter-style gateway written in plain Python. You register once with your own provider key (BYOK) and get one unified `ent-…` key; after that you send requests with `provider/model` and Entropy routes them through a single generic OpenAI-compatible adapter. It retries on temporary failures, falls back to other models, and returns one standard JSON response no matter which provider answered. No key? Entropy's built-in default models (Kimi, Mistral Large 4, Inkling-2-small — served via NVIDIA on Entropy's own key, rate-limited) are available right away.
 
 ⚠️ **Status:** early stage and under active development. The routing, fallback, JSON output, and grounding features work; everything under [Roadmap](#-roadmap) is still planned.
 
@@ -22,17 +22,20 @@ Most gateways only **route**. Project Entropy also **thinks before routing**:
 ## 🧱 How It Works
 
 ```
-Client request  ->  Grounding  ->  Router  ->  Registry  ->  Adapter  ->  AI provider
- payload (JSON)     off / on /     splits      looks up      calls the     Gemini / Mistral /
-                    auto           the name    the adapter   API (retry)   NVIDIA / Meta
+Register once:  Key_Manager(primary_api_key) -> ent-… key + available_models (stored in SQLite, per user)
+                            │
+Client request  ->  Grounding  ->  Entropy resolves ent- key  ->  Generic adapter  ->  Provider API
+ ent- key +       off / on /        (BYOK key+endpoint, or       (retry 3×)          Gemini / NVIDIA /
+ provider/model   auto               default models on           Groq / … (any
+                                      Entropy's NVIDIA key)       OpenAI-compatible)
 ```
 
-1. 📨 You pass a model string like `google/gemini-3.5-flash`, a prompt, a grounding mode, and optional fallbacks
-2. 🔍 **Grounding** (if enabled) fetches fresh web results and adds them to the prompt
-3. ✂️ The **Router** splits the model string into `provider` and `model`
-4. 📒 The **Registry** maps the provider name to its adapter function
-5. 🔌 The **Adapter** calls the provider, retrying temporary errors up to 3 times
-6. 🛟 If a model still fails, the Router **falls back** to the next model in your list
+1. 🔑 **Register once** with `Key_Manager`: Entropy detects your provider (hint first, then auto-probe), discovers the models your key can use, stores them against your email, and issues one `ent-…` unified key
+2. 📨 You pass that key, a model string like `google/gemini-3.5-flash`, a prompt, a grounding mode, and optional fallbacks
+3. 🔍 **Grounding** (if enabled) fetches fresh web results and adds them to the prompt
+4. ✂️ **Entropy** splits the model string into `provider` and `model`, resolves your stored key/endpoint for it — or Entropy's server key for built-in default models
+5. 🔌 The **generic adapter** calls the provider's OpenAI-compatible endpoint, retrying temporary errors up to 3 times
+6. 🛟 If a model still fails, Entropy **falls back** to the next model in your list
 7. 📦 You get one standard JSON response, whichever model answered
 
 ---
@@ -89,13 +92,15 @@ The response tells you **what you asked for** and **what actually happened**:
   "entropy": {
     "fallback_used": true,
     "latency_ms": 1840,
-    "grounding": {"mode": "auto", "searched": true}
+    "grounding": {"mode": "auto", "searched": true,
+                  "sources": [{"title": "…", "url": "https://…"}]}
   }
 }
 ```
 
 - 🔌 The top part follows the familiar OpenAI-style shape
-- 🌌 The `entropy` block is Project Entropy's own: whether a fallback was used, how long the request took, and what grounding did
+- 🌌 The `entropy` block is Project Entropy's own: whether a fallback was used, how long the request took, and what grounding did (including the `sources` it used)
+- 💬 Full `messages` history is supported — system prompts and conversation turns are passed through verbatim; grounding wraps only the last user message. Or use the shorthand `query="…"` in Python.
 
 ---
 
@@ -103,27 +108,37 @@ The response tells you **what you asked for** and **what actually happened**:
 
 ```
 project-entropy/
-├── router.py             # Router: grounding, fallback loop, and the JSON output
-├── registory.py          # Registry: provider name -> adapter function
-├── google_adaptor.py     # Google Gemini adapter (REST via google-genai SDK)
-├── mistral_adaptor.py    # Mistral adapter (official mistralai SDK)
-├── nvidia_adaptor.py     # NVIDIA adapter (OpenAI-compatible SDK)
-├── meta_adaptor.py       # Meta models adapter (OpenAI-compatible SDK via NVIDIA)
-├── caller.py             # Classifier call used by grounding "auto"
-├── tavily_grounding.py   # Web search via Tavily
-└── demo.py               # Example request and response
+├── entropy.py            # Entropy class: ent-key resolution, grounding, fallback loop, JSON output
+├── key_manager.py        # One-time registration: provider detection, model discovery, ent- key
+├── providers.py          # Provider table (prefix -> OpenAI-compatible base_url) + default models
+├── generic_adaptor.py    # The single adapter for ALL providers (retry logic lives here)
+├── store.py              # SQLite storage: users (email, keys, available models), usage/rate limits
+├── caller.py             # Classifier call used by grounding "auto" (Groq)
+├── tavily_grounding.py   # Web search via Tavily (+ returned sources)
+├── errors.py             # Structured error catalog (codes -> actions) + typed exceptions
+├── server.py             # FastAPI server: /v1/chat/completions (SSE streaming), /v1/models, /v1/usage
+├── bench.py              # Benchmark harness (grounding accuracy on eval_cases.json)
+├── eval_cases.json       # 20 hand-labeled grounding evaluation cases
+├── docs/ERROR_CATALOG.md # Full error code table
+└── demo.py               # End-to-end demo: register, then call with the ent- key
 ```
 
 ---
 
 ## 🔌 Supported Providers
 
-| Provider | Prefix | How it's called |
-|----------|--------|-----------------|
-| 🔵 Google Gemini | `google/` | REST API with `google-genai` SDK |
-| 🟠 Mistral | `mistral/` | Official `mistralai` SDK |
-| 🟢 NVIDIA | `nvidia/` | OpenAI-compatible SDK (NVIDIA endpoint) |
-| 🟣 Meta | `meta/` | OpenAI-compatible SDK (through NVIDIA's endpoint) |
+Providers are **data, not code** — one generic adapter calls every OpenAI-compatible endpoint; the table in `providers.py` supplies the `base_url`:
+
+| Provider | Prefix | Endpoint |
+|----------|--------|----------|
+| 🟢 NVIDIA | `nvidia/` | `integrate.api.nvidia.com/v1` (also hosts default models) |
+| 🔵 Google Gemini | `google/` | OpenAI-compatible endpoint (no Google SDK) |
+| 🟠 Mistral | `mistral/` | `api.mistral.ai/v1` |
+| ⚡ Groq | `groq/` | `api.groq.com/openai/v1` |
+| 🌐 OpenRouter | `openrouter/` | `openrouter.ai/api/v1` |
+| 🐋 DeepSeek | `deepseek/` | `api.deepseek.com/v1` |
+
+Any other OpenAI-compatible provider works by adding one row to that table. Meta models need no adapter: bring an NVIDIA key and they appear in discovery as `nvidia/meta-…`.
 
 ---
 
@@ -139,54 +154,59 @@ cd project-entropy
 ### 2. Install dependencies
 
 ```bash
-pip install requests python-dotenv mistralai openai tavily-python google-genai
+pip install -r requirements.txt
+# or: pip install requests python-dotenv openai tavily-python
 ```
 
-### 3. Add your API keys
+### 3. Server keys (`.env`)
 
-Create a `.env` file in the project root:
+Entropy's own keys live in `.env` in the project root — only needed to serve the built-in default models and as grounding fallbacks. *Users* bring their own keys at registration; they're stored per-user in SQLite.
 
 ```
-GEMINI_API_KEY=your-gemini-key
-NVIDIA_API_KEY=your-nvidia-key
-COARENA_API_KEY=your-coarena-key
-TAVILY_API_KEY=your-tavily-key
-GROQ_API_KEY=your-groq-key      # Required for grounding: "auto"
+NVIDIA_API_KEY=entropy-server-nvidia-key   # serves the default models
+TAVILY_API_KEY=...                          # optional grounding fallback
+GROQ_API_KEY=...                            # optional grounding "auto" fallback
 ```
 
-🔐 Never commit your `.env` file. Make sure it is listed in `.gitignore`.
+🔐 Never commit `.env` or `entropy.db` — both are in `.gitignore`.
 
-### 4. Run it
+### 4. Register once, then call
 
 ```python
 import json
 from entropy import Entropy
+from key_manager import Key_Manager
 
-payload = {
-    "model": "google/gemini-3.5-flash",
-    "messages": [{"role": "user", "content": "What are the latest AI developments?"}],
-    "fallbacks": ["nvidia/nemotron-3.5-lightning-30b-a3b"],
-    "grounding": "auto",
-}
-
-result = Entropy(
-    payload["model"],
-    payload["messages"][0]["content"],
-    payload["grounding"],
-    payload["fallbacks"],
+# First time only: your provider key decides which models you get.
+# Leave primary_api_key empty to get only Entropy's default models.
+register = Key_Manager(
+    email="you@example.com",
+    primary_api_key="",        # e.g. your Google / NVIDIA / Groq key
+    provider="",               # optional hint; otherwise auto-probed
+    tavily_api_key="",         # needed for grounding "on"/"auto"
+    groq_api_key="",           # needed for grounding "auto"
 )
+print(register)  # -> {"entropy_unified_key": "ent-…", "available_models": [...]}
 
-print(json.dumps(result.output, indent=2))
+# Every call after that: just the ent- key.
+client = Entropy(
+    entropy_api_key=register.output["entropy_unified_key"],
+    model="nvidia/moonshotai/kimi-k3.1-pro",
+    fallback="nvidia/mistralai/mistral-large-4-1t-a52b",
+    query="What are the latest AI developments?",
+    grounding="auto",
+)
+print(json.dumps(client.output, indent=2))
 ```
 
-🏷️ Model names are examples. Use any model your provider currently offers. See `info/models.txt` for current tier availability.
+🏷️ There is no global model list anymore: `available_models` is discovered from *your* key at registration and stored against your email in SQLite.
 
 ---
 
 ## 🛟 Retry and Fallback
 
 - 🔁 **Retry:** each adapter tries a request up to 3 times, retrying only temporary problems such as timeouts, rate limits (`429`), and server errors (`5xx`)
-- 🛟 **Fallback:** if a model still fails, the Router moves to the next model in your `fallbacks` list
+- 🛟 **Fallback:** if a model still fails, Entropy moves to the next model in your `fallbacks` list
 - 🏷️ The response shows which model answered (`used_model`) and whether a fallback was used (`fallback_used`)
 
 Tip: put fallbacks on a **different provider**, since an overloaded provider is often overloaded for all of its models.
@@ -207,72 +227,73 @@ Outputs:
 - **Average latency** per model
 - Results saved to `bench_results.json`
 
-Latest run: **100% grounding accuracy** (11 TP, 9 TN, 0 FP, 0 FN), **100% answer rate**, **5% fallback rate**.
+Grounding accuracy runs against the Groq classifier and needs `GROQ_API_KEY` set (in `.env` or on the registered user); without it the bench reports `SKIPPED` instead of invented numbers. Add `--live-models` to also answer every case end-to-end and record answer/fallback rates and latency.
 
 ---
 
-## 🔍 Model Probing
+## 🔍 Model Discovery
 
-Check which models are actually available on your current tier:
-
-```bash
-python probe.py all        # Parallel probe (Google, NVIDIA, Mistral)
-python probe2.py google    # Serial re-probe for quota/503 models
-python probe2.py nvidia    # Serial re-probe for timeout/empty models
-```
-
-Results written to `info/models.txt` with per-provider breakdown.
+There is no static model list. At registration, `Key_Manager` probes your provider's `/models` endpoint with your key, filters out obvious non-chat models, and stores the result as *your* `available_models` in SQLite (`entropy.db`), attached to your email — plus Entropy's three default models. Re-register to refresh what your key can access.
 
 ---
 
 ## ➕ Adding a New Provider
 
-1. Create `yourprovider_adaptor.py` with a function that follows the shared shape:
+No new adapter file — providers are data. If the provider is OpenAI-compatible, add one row to `PROVIDERS` in `providers.py`:
 
-   ```python
-   def yourprovider_ai(provider, model, query):
-       ...
-       return response_text, usage
-   ```
+```python
+"yourprovider": {
+    "base_url": "https://api.yourprovider.com/v1",
+    "key_prefixes": ("sk-your-",),   # optional, speeds up auto-detection
+},
+```
 
-2. Register it in `registory.py`:
+That's it: registration probing, model discovery, and calls work immediately via the generic adapter. Call it with `"yourprovider/model-name"`. Done! 🎉
 
-   ```python
-   ADAPTORS = {
-       "google": google_ai,
-       "nvidia": nvidia_ai,
-       "coarena": coarena_ai,
-       "yourprovider": yourprovider_ai,
-   }
-   ```
+---
 
-3. Call it with `"yourprovider/model-name"`. Done! 🎉
+## 🌐 HTTP API (FastAPI)
+
+```bash
+python server.py        # serves on http://127.0.0.1:8000
+```
+
+| Endpoint | Auth | What it does |
+|----------|------|--------------|
+| `GET /health` | — | `{"status": "ok"}` |
+| `GET /v1/models` | `ent-` key | Your registered `available_models` in OpenAI format |
+| `POST /v1/chat/completions` | `ent-` key | Blocking JSON, or SSE chunks with `"stream": true` (ends `data: [DONE]`) |
+| `GET /v1/usage` | `ent-` key | Requests/tokens (total + per model) and today's quota usage |
+
+Send your key as `Authorization: Bearer ent-…`. Extras beyond the OpenAI shape: `fallbacks`, `grounding` (alias `search_grounding`), full `messages`. Errors return the structured catalog body with its HTTP status (see [Error Catalog](docs/ERROR_CATALOG.md)). Every successful call is metered against your daily quota and logged (tokens per model) in SQLite.
+
+Python streaming works too: `Entropy(..., stream=True)`, then iterate `client.stream()`.
 
 ---
 
 ## 🗺️ Roadmap
 
-- [x] Router with `provider/model` parsing
-- [x] Provider registry
-- [x] Google, NVIDIA, and CoArena adapters
+- [x] `Entropy` client with ent-key resolution and `provider/model` parsing
+- [x] Provider table (`providers.py`) + single generic OpenAI-compatible adapter
+- [x] 🔑 BYOK registration (`Key_Manager`): provider auto-probe, per-user model discovery in SQLite, default models on Entropy's key with rate limits
 - [x] 🔁 Retry on temporary errors and 🛟 fallback across models
 - [x] 📦 Standard JSON request and response format
 - [x] 🕵️ Auto-grounding: `grounding: "off" | "on" | "auto"`
-- [x] 📊 Benchmark harness with grounding accuracy metrics
-- [x] 🔍 Model availability probing scripts
-- [ ] 🧪 Evaluation set to measure how accurately the grounding decision is made
-- [ ] ⚡ Run grounding once before the fallback loop
-- [ ] 📎 Return the sources used for grounding in the response
-- [ ] 💬 Full `messages` support (conversation history and system prompts)
-- [ ] 🌐 FastAPI server exposing `/v1/chat/completions`
-- [ ] 🌊 Streaming responses (SSE)
-- [ ] 🔑 API key authentication, quotas, and rate limiting
-- [ ] 📊 Usage and cost logging
-- [ ] 🛡️ Structured error codes (see [Error Catalog](#-error-catalog-preview))
+- [x] 📊 Benchmark harness with grounding accuracy metrics (`bench.py`)
+- [x] 🔍 Model discovery at registration (probe your key's `/models`, stored per user)
+- [x] 🧪 Evaluation set (20 hand-labeled cases in `eval_cases.json`; live accuracy needs a Groq key — bench reports SKIPPED without one)
+- [x] ⚡ Grounding runs once, before the fallback loop
+- [x] 📎 Grounding sources returned in the response (`entropy.grounding.sources`)
+- [x] 💬 Full `messages` support (conversation history and system prompts)
+- [x] 🌐 FastAPI server exposing `/v1/chat/completions` (+ `/v1/models`, `/v1/usage`, `/health`)
+- [x] 🌊 Streaming responses (SSE, `"stream": true`; Python: `Entropy(..., stream=True)`)
+- [x] 🔑 API key authentication (`ent-` key), per-user daily quotas, and default-model rate limits
+- [x] 📊 Usage logging (requests + tokens per model in SQLite, via `/v1/usage`; tokens are the cost basis)
+- [x] 🛡️ Structured error codes (see [Error Catalog](docs/ERROR_CATALOG.md))
 
 ---
 
-## 🛡️ Error Catalog (Preview)
+## 🛡️ Error Catalog
 
 Project Entropy uses a unified error format that extends the existing response shape so clients can handle failures uniformly:
 
@@ -291,7 +312,7 @@ Project Entropy uses a unified error format that extends the existing response s
 }
 ```
 
-Each error code maps to exactly one router action: `fail` (stop), `retry` (same model), `fallback` (next candidate), or `degrade` (continue without optional feature). See the full [Error Catalog](docs/ERROR_CATALOG.md) for all codes and actions.
+Each error code maps to exactly one Entropy action: `fail` (stop), `retry` (same model), `fallback` (next candidate), or `degrade` (continue without optional feature). See the full [Error Catalog](docs/ERROR_CATALOG.md) for all codes and actions.
 
 ---
 

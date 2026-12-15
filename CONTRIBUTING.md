@@ -9,7 +9,7 @@ Thank you for your interest in contributing! This is a learning-in-public projec
 1. **Fork** the repo
 2. **Clone** your fork: `git clone https://github.com/YOUR-USERNAME/project-entropy.git`
 3. **Create a branch**: `git checkout -b feature/my-feature`
-4. **Install deps**: `pip install -r requirements.txt` (or `pip install requests python-dotenv mistralai openai tavily-python google-genai`)
+4. **Install deps**: `pip install -r requirements.txt` (or `pip install requests python-dotenv openai tavily-python`)
 5. **Add your API keys** to a `.env` file (see [Getting Started](README.md#-getting-started))
 6. **Make changes**, test with `python demo.py`
 7. **Commit** and open a PR
@@ -19,10 +19,12 @@ Thank you for your interest in contributing! This is a learning-in-public projec
 ## Project Structure Overview
 
 ```
-router.py             # Core: grounding, fallback loop, JSON output
-registory.py          # Provider -> adapter mapping
-*_adaptor.py          # Provider-specific adapters (google, mistral, nvidia, meta)
-caller.py             # Auto-grounding classifier (uses Mistral small model)
+entropy.py            # Core: ent-key resolution, grounding, fallback loop, JSON output
+key_manager.py        # Registration: provider auto-probe + model discovery -> ent- key
+providers.py          # Provider table (prefix -> base_url) + default models
+generic_adaptor.py    # Single OpenAI-compatible adapter for ALL providers
+store.py              # SQLite: users (email, keys, available models), usage
+caller.py             # Auto-grounding classifier (Groq)
 tavily_grounding.py   # Web search via Tavily
 demo.py               # Example usage
 ```
@@ -34,25 +36,16 @@ demo.py               # Example usage
 - **Python 3.10+** (type hints encouraged but not required)
 - **No linter/formatter enforced** — keep it readable
 - **Docstrings** for public functions; comments for non-obvious logic
-- **Error handling**: adapters retry 3× on transient errors; router handles fallbacks
+- **Error handling**: the generic adapter retries 3× on transient errors; Entropy handles fallbacks
 
 ---
 
 ## Types of Contributions
 
-### 🔌 New Provider Adapter
-1. Create `newprovider_adaptor.py` with:
-   ```python
-   def newprovider_ai(provider, model, query):
-       # return (response_text, usage_dict)
-   ```
-2. Register in `registory.py`:
-   ```python
-   ADAPTORS = {
-       ...,
-       "newprovider": newprovider_ai,
-   }
-   ```
+### 🔌 New Provider
+Providers are data, not code — there is one generic OpenAI-compatible adapter for all of them. To add a provider:
+1. Add a row to `PROVIDERS` in `providers.py` (`base_url`, optional `key_prefixes` for faster auto-detection).
+2. Make sure non-chat models from its `/models` endpoint are covered by `NON_CHAT_KEYWORDS` (add a keyword if needed).
 3. Update README provider table
 
 ### 🐛 Bug Fixes
@@ -65,7 +58,7 @@ demo.py               # Example usage
 - Example usage snippets
 
 ### 🧪 Tests (Wanted!)
-- Unit tests for router logic
+- Unit tests for Entropy routing/grounding logic
 - Integration tests with mocked providers
 - Grounding decision accuracy eval set
 
@@ -92,16 +85,17 @@ Keep them short and descriptive:
 
 ## Architecture Notes (for deeper changes)
 
-### Router Flow
+### Entropy Flow
 ```
-Router.__init__
+Entropy.__init__(entropy_api_key, model, query, grounding, fallbacks)
+  ├─ store.get_user(ent_key) → provider, BYOK key/models, grounding keys
   ├─ grounding="on"  → tavily_search → prepend context
-  ├─ grounding="auto" → auto_caller (Mistral classifier) → maybe search
+  ├─ grounding="auto" → auto_caller (Groq classifier) → maybe search
   └─ fallback loop:
        for each candidate:
          split provider/model
-         lookup adapter in ADAPTORS
-         call adapter (retries inside)
+         resolve: user's BYOK endpoint+key, or default model on server NVIDIA key (rate-limited)
+         call generic_ai (retries inside)
          on success: build output JSON, return
          on fail: try next candidate
   raise last error if all exhausted
@@ -109,10 +103,10 @@ Router.__init__
 
 ### Adapter Contract
 ```python
-def provider_ai(provider: str, model: str, query: str) -> tuple[str, dict]:
-    # Returns (response_text, usage_dict)
+def generic_ai(base_url: str, api_key: str, model: str, query: str) -> tuple[str, dict]:
+    # Returns (response_text, usage_dict) for any OpenAI-compatible endpoint
     # usage_dict keys: prompt_tokens, completion_tokens, total_tokens
-    # Raise on unrecoverable errors; transient errors should be retried inside
+    # Raise on unrecoverable errors; transient errors are retried inside
 ```
 
 ### Grounding Modes
@@ -128,7 +122,7 @@ def provider_ai(provider: str, model: str, query: str) -> tuple[str, dict]:
 
 We're moving toward a unified error catalog (see [Error Catalog Preview](README.md#-error-catalog-preview)). When adding error handling:
 - Use the standard error shape: `{"error_id", "text", "operation_status", "entropy": {...}}`
-- Map each failure to exactly one router action: `fail`, `retry`, `fallback`, `degrade`
+- Map each failure to exactly one Entropy action: `fail`, `retry`, `fallback`, `degrade`
 
 ---
 

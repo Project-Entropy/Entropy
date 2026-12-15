@@ -1,0 +1,5 @@
+.env
+entropy.db
+bench_results.json
+__pycache__/
+*.pyc

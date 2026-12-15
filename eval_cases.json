@@ -1,0 +1,22 @@
+[
+  {"query": "What are the latest AI developments this week?", "needs_search": true},
+  {"query": "What's the price of Bitcoin right now?", "needs_search": true},
+  {"query": "Who won yesterday's cricket match?", "needs_search": true},
+  {"query": "What is today's gold price in India?", "needs_search": true},
+  {"query": "What is the latest research on quantum computing?", "needs_search": true},
+  {"query": "Apple's stock price right now?", "needs_search": true},
+  {"query": "What is the weather forecast for tomorrow?", "needs_search": true},
+  {"query": "What happened in the news today?", "needs_search": true},
+  {"query": "What is the latest stable Python release version?", "needs_search": true},
+  {"query": "Who is currently leading the football league this season?", "needs_search": true},
+  {"query": "What is the current ISS position?", "needs_search": true},
+  {"query": "What is the capital of France?", "needs_search": false},
+  {"query": "Explain recursion in simple terms.", "needs_search": false},
+  {"query": "Who won the 2023 FIFA World Cup?", "needs_search": false},
+  {"query": "How do you write a list comprehension in Python?", "needs_search": false},
+  {"query": "Write a haiku about the moon.", "needs_search": false},
+  {"query": "What is photosynthesis?", "needs_search": false},
+  {"query": "Who wrote Hamlet?", "needs_search": false},
+  {"query": "In which year did the Roman Empire fall?", "needs_search": false},
+  {"query": "Translate 'hello' into Spanish.", "needs_search": false}
+]
