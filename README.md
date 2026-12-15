@@ -309,4 +309,4 @@ Not yet chosen. A permissive license such as MIT is planned.
 
 ---
 
-Built with 🐍 Python and curiosity by [@priyanshuxsci-sudo](https://github.com/priyanshuxsci-sudo)
+Built with 🐍 Python and curiosity by [@T-Priyanshu](https://github.com/T-Priyanshu)
