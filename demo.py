@@ -7,8 +7,7 @@ background to the stored provider key / available models.
 
 import json
 
-from entropy import Entropy
-from key_manager import Key_Manager
+from entropy import Entropy, Key_Manager
 
 # --- Step 1: Register (only required the first time) -------------------
 # primary_api_key decides which models you get (discovered from your key).

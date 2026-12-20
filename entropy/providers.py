@@ -1,7 +1,7 @@
 """Provider table: provider name -> OpenAI-compatible endpoint config.
 
 Providers are data, not code. Every entry here is called through the single
-generic adapter in generic_adaptor.py, so adding a provider = adding a row.
+generic adapter in adapters/generic.py, so adding a provider = adding a row.
 """
 
 import os

@@ -1,8 +1,8 @@
 """Single adapter for every OpenAI-compatible provider.
 
 Replaces the old per-provider SDK adaptors (google/meta/mistral/nvidia).
-The caller supplies base_url + api_key (from providers.py + the resolved
-user/server key); this module only knows the chat-completions shape and
+The caller supplies base_url + api_key (from entropy/providers.py + the
+resolved user/server key); this module only knows the chat-completions shape and
 the retry policy (3 attempts, transient errors only — logic inherited
 from the old nvidia_adaptor).
 

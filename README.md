@@ -107,15 +107,18 @@ The response tells you **what you asked for** and **what actually happened**:
 ## 📁 Project Structure
 
 ```
-project-entropy/
-├── entropy.py            # Entropy class: ent-key resolution, grounding, fallback loop, JSON output
-├── key_manager.py        # One-time registration: provider detection, model discovery, ent- key
-├── providers.py          # Provider table (prefix -> OpenAI-compatible base_url) + default models
-├── generic_adaptor.py    # The single adapter for ALL providers (retry logic lives here)
-├── store.py              # SQLite storage: users (email, keys, available models), usage/rate limits
-├── caller.py             # Classifier call used by grounding "auto" (Groq)
-├── tavily_grounding.py   # Web search via Tavily (+ returned sources)
-├── errors.py             # Structured error catalog (codes -> actions) + typed exceptions
+Entropy/
+├── entropy/              # The package (import: from entropy import Entropy, Key_Manager)
+│   ├── client.py         # Entropy class: ent-key resolution, grounding, fallback loop, JSON output
+│   ├── key_manager.py    # One-time registration: provider detection, model discovery, ent- key
+│   ├── providers.py      # Provider table (prefix -> OpenAI-compatible base_url) + default models
+│   ├── store.py          # SQLite storage: users (email, keys, available models), usage/rate limits
+│   ├── errors.py         # Structured error catalog (codes -> actions) + typed exceptions
+│   ├── adapters/
+│   │   └── generic.py    # The single adapter for ALL providers (retry logic lives here)
+│   └── grounding/
+│       ├── classifier.py # Classifier call used by grounding "auto" (Groq)
+│       └── tavily.py     # Web search via Tavily (+ returned sources)
 ├── server.py             # FastAPI server: /v1/chat/completions (SSE streaming), /v1/models, /v1/usage
 ├── bench.py              # Benchmark harness (grounding accuracy on eval_cases.json)
 ├── eval_cases.json       # 20 hand-labeled grounding evaluation cases
@@ -127,7 +130,7 @@ project-entropy/
 
 ## 🔌 Supported Providers
 
-Providers are **data, not code** — one generic adapter calls every OpenAI-compatible endpoint; the table in `providers.py` supplies the `base_url`:
+Providers are **data, not code** — one generic adapter calls every OpenAI-compatible endpoint; the table in `entropy/providers.py` supplies the `base_url`:
 
 | Provider | Prefix | Endpoint |
 |----------|--------|----------|
@@ -174,8 +177,7 @@ GROQ_API_KEY=...                            # optional grounding "auto" fallback
 
 ```python
 import json
-from entropy import Entropy
-from key_manager import Key_Manager
+from entropy import Entropy, Key_Manager
 
 # First time only: your provider key decides which models you get.
 # Leave primary_api_key empty to get only Entropy's default models.
@@ -239,7 +241,7 @@ There is no static model list. At registration, `Key_Manager` probes your provid
 
 ## ➕ Adding a New Provider
 
-No new adapter file — providers are data. If the provider is OpenAI-compatible, add one row to `PROVIDERS` in `providers.py`:
+No new adapter file — providers are data. If the provider is OpenAI-compatible, add one row to `PROVIDERS` in `entropy/providers.py`:
 
 ```python
 "yourprovider": {
@@ -274,7 +276,7 @@ Python streaming works too: `Entropy(..., stream=True)`, then iterate `client.st
 ## 🗺️ Roadmap
 
 - [x] `Entropy` client with ent-key resolution and `provider/model` parsing
-- [x] Provider table (`providers.py`) + single generic OpenAI-compatible adapter
+- [x] Provider table (`entropy/providers.py`) + single generic OpenAI-compatible adapter
 - [x] 🔑 BYOK registration (`Key_Manager`): provider auto-probe, per-user model discovery in SQLite, default models on Entropy's key with rate limits
 - [x] 🔁 Retry on temporary errors and 🛟 fallback across models
 - [x] 📦 Standard JSON request and response format

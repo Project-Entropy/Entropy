@@ -10,7 +10,7 @@ Endpoints:
     GET  /v1/usage              -> token/request usage for the ent- key (auth)
 
 Auth: `Authorization: Bearer ent-…` (or `X-API-Key: ent-…`).
-Errors use the structured catalog in errors.py / docs/ERROR_CATALOG.md.
+Errors use the structured catalog in entropy/errors.py / docs/ERROR_CATALOG.md.
 The request body accepts OpenAI-style `messages`, plus Entropy extras:
 `fallbacks`/`fallback` (list of alternative `provider/model` strings),
 `grounding` (or its alias `search_grounding`): "off" | "on" | "auto",
@@ -28,10 +28,9 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from entropy import Entropy
-from errors import EntropyError, InvalidKeyError, ProviderError
-from providers import USER_DAILY_QUOTA
-import store
+from entropy import Entropy, store
+from entropy.errors import EntropyError, InvalidKeyError, ProviderError
+from entropy.providers import USER_DAILY_QUOTA
 
 DB_PATH = os.getenv("ENTROPY_DB_PATH") or None
 

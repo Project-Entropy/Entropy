@@ -13,7 +13,8 @@ import json
 import sqlite3
 from pathlib import Path
 
-DB_PATH = Path(__file__).resolve().parent / "entropy.db"
+# Repo root (parent of this package) — same location as before the package move.
+DB_PATH = Path(__file__).resolve().parent.parent / "entropy.db"
 
 
 def _hash_key(ent_key):
@@ -74,7 +75,7 @@ def init_db(db_path=None):
 
 
 def save_user(user, db_path=None):
-    """Insert a user dict (see key_manager.Key_Manager for the shape)."""
+    """Insert a user dict (see entropy.key_manager.Key_Manager for the shape)."""
     init_db(db_path)
     with _connect(db_path) as conn:
         conn.execute(
