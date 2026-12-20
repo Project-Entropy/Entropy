@@ -26,7 +26,7 @@ successful call is metered against the user's daily quota and logged
 (tokens per model) in SQLite. Grounding uses the user's Tavily/Groq
 keys, falling back to .env keys, and degrades to no-search instead of
 failing the request. Failures raise structured EntropyError subclasses
-(see errors.py / docs/ERROR_CATALOG.md).
+(see entropy/errors.py / docs/ERROR_CATALOG.md).
 """
 
 import json
@@ -35,8 +35,9 @@ import time
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from caller import auto_caller
-from errors import (
+from . import store
+from .adapters.generic import SYSTEM_PROMPT, generic_ai, generic_ai_stream
+from .errors import (
     EntropyError,
     InvalidKeyError,
     InvalidRequestError,
@@ -45,8 +46,9 @@ from errors import (
     RateLimitError,
     UnknownProviderError,
 )
-from generic_adaptor import SYSTEM_PROMPT, generic_ai, generic_ai_stream
-from providers import (
+from .grounding.classifier import auto_caller
+from .grounding.tavily import tavily_search_with_sources
+from .providers import (
     DEFAULT_MODELS,
     DEFAULT_PROVIDER,
     DEFAULT_RATE_LIMIT_RPD,
@@ -54,8 +56,6 @@ from providers import (
     PROVIDERS,
     USER_DAILY_QUOTA,
 )
-import store
-from tavily_grounding import tavily_search_with_sources
 
 
 def _utc_db_string(moment):

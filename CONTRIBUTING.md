@@ -19,14 +19,18 @@ Thank you for your interest in contributing! This is a learning-in-public projec
 ## Project Structure Overview
 
 ```
-entropy.py            # Core: ent-key resolution, grounding, fallback loop, JSON output
-key_manager.py        # Registration: provider auto-probe + model discovery -> ent- key
-providers.py          # Provider table (prefix -> base_url) + default models
-generic_adaptor.py    # Single OpenAI-compatible adapter for ALL providers
-store.py              # SQLite: users (email, keys, available models), usage
-caller.py             # Auto-grounding classifier (Groq)
-tavily_grounding.py   # Web search via Tavily
-demo.py               # Example usage
+entropy/                # The package (`from entropy import Entropy, Key_Manager`)
+  client.py             # Core: ent-key resolution, grounding, fallback loop, JSON output
+  key_manager.py        # Registration: provider auto-probe + model discovery -> ent- key
+  providers.py          # Provider table (prefix -> base_url) + default models
+  store.py              # SQLite: users (email, keys, available models), usage
+  errors.py             # Structured error catalog + typed exceptions
+  adapters/generic.py   # Single OpenAI-compatible adapter for ALL providers
+  grounding/classifier.py # Auto-grounding classifier (Groq)
+  grounding/tavily.py   # Web search via Tavily
+server.py               # FastAPI entrypoint (stays at repo root)
+bench.py                # Benchmark harness (stays at repo root)
+demo.py                 # Example usage (stays at repo root)
 ```
 
 ---
@@ -44,7 +48,7 @@ demo.py               # Example usage
 
 ### 🔌 New Provider
 Providers are data, not code — there is one generic OpenAI-compatible adapter for all of them. To add a provider:
-1. Add a row to `PROVIDERS` in `providers.py` (`base_url`, optional `key_prefixes` for faster auto-detection).
+1. Add a row to `PROVIDERS` in `entropy/providers.py` (`base_url`, optional `key_prefixes` for faster auto-detection).
 2. Make sure non-chat models from its `/models` endpoint are covered by `NON_CHAT_KEYWORDS` (add a keyword if needed).
 3. Update README provider table
 
@@ -114,7 +118,7 @@ def generic_ai(base_url: str, api_key: str, model: str, query: str) -> tuple[str
 |--------|----------|
 | `off`  | Pass query directly |
 | `on`   | Always search via Tavily, prepend results |
-| `auto` | Call `caller.auto_caller(query)` → parse JSON → search if `search_grounding: true` |
+| `auto` | Call `entropy.grounding.classifier.auto_caller(query)` → parse JSON → search if `search_grounding: true` |
 
 ---
 

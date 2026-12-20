@@ -57,7 +57,7 @@ Notes:
 ```
 
 In Python these are raised as `EntropyError` subclasses from
-`errors.py` (`InvalidKeyError`, `InvalidRequestError`,
+`entropy/errors.py` (`InvalidKeyError`, `InvalidRequestError`,
 `ModelNotAvailableError`, `UnknownProviderError`, `RateLimitError`,
 `ProviderError`); each carries `.error_id`, `.status_code`, `.stage`,
 `.retryable`, and `.to_dict()` for the shape above. The FastAPI server

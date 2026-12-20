@@ -17,8 +17,8 @@ import secrets
 
 import requests
 
-import store
-from providers import DEFAULT_MODELS, NON_CHAT_KEYWORDS, PROVIDERS
+from . import store
+from .providers import DEFAULT_MODELS, NON_CHAT_KEYWORDS, PROVIDERS
 
 
 def _probe_models(provider, api_key):

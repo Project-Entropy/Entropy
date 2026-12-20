@@ -13,8 +13,8 @@ import json
 import os
 import time
 
-from caller import auto_caller
 from entropy import Entropy
+from entropy.grounding.classifier import auto_caller
 
 
 def compute_metrics(cases, decisions):
@@ -85,7 +85,7 @@ def main():
         )
 
     if args.live_models:
-        from key_manager import Key_Manager
+        from entropy import Key_Manager
 
         register = Key_Manager(email="bench@localhost", primary_api_key="")
         ent_key = register.output["entropy_unified_key"]
