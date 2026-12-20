@@ -290,6 +290,7 @@ Python streaming works too: `Entropy(..., stream=True)`, then iterate `client.st
 - [x] 🔑 API key authentication (`ent-` key), per-user daily quotas, and default-model rate limits
 - [x] 📊 Usage logging (requests + tokens per model in SQLite, via `/v1/usage`; tokens are the cost basis)
 - [x] 🛡️ Structured error codes (see [Error Catalog](docs/ERROR_CATALOG.md))
+- [ ] Deployment, and overall Stability and consistency,still remains.
 
 ---
 
