@@ -4,7 +4,7 @@
 
 An open-source, OpenRouter-style gateway written in plain Python. You register once with your own provider key (BYOK) and get one unified `ent-…` key; after that you send requests with `provider/model` and Entropy routes them through a single generic OpenAI-compatible adapter. It retries on temporary failures, falls back to other models, and returns one standard JSON response no matter which provider answered. No key? Entropy's built-in default models (Kimi, Mistral Large 4, Inkling-2-small — served via NVIDIA on Entropy's own key, rate-limited) are available right away.
 
-⚠️ **Status:** early stage and under active development. The routing, fallback, JSON output, and grounding features work; everything under [Roadmap](#-roadmap) is still planned.
+⚠️ **Status:** early stage and under active development. The routing, fallback, JSON output, and grounding features in the [Roadmap](#-roadmap) below are implemented. Planned next work — an automated test suite, tool-calling design, configurable generation params, and a `LICENSE` file — is tracked as specific, claimable tasks in [issue #1](https://github.com/Project-Entropy/Entropy/issues/1).
 
 ---
 
@@ -150,15 +150,15 @@ Any other OpenAI-compatible provider works by adding one row to that table. Meta
 ### 1. Clone the repo
 
 ```bash
-git clone https://github.com/priyanshuxsci-sudo/project-entropy.git
-cd project-entropy
+git clone https://github.com/Project-Entropy/Entropy.git
+cd Entropy
 ```
 
 ### 2. Install dependencies
 
 ```bash
 pip install -r requirements.txt
-# or: pip install requests python-dotenv openai tavily-python
+# or: pip install requests python-dotenv openai tavily-python fastapi uvicorn
 ```
 
 ### 3. Server keys (`.env`)
@@ -271,6 +271,17 @@ Send your key as `Authorization: Bearer ent-…`. Extras beyond the OpenAI shape
 
 Python streaming works too: `Entropy(..., stream=True)`, then iterate `client.stream()`.
 
+```bash
+curl http://127.0.0.1:8000/v1/chat/completions \
+  -H "Authorization: Bearer ent-…" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "nvidia/moonshotai/kimi-k3.1-pro",
+    "messages": [{"role": "user", "content": "What are the latest AI developments?"}],
+    "grounding": "auto"
+  }'
+```
+
 ---
 
 ## 🗺️ Roadmap
@@ -293,6 +304,14 @@ Python streaming works too: `Entropy(..., stream=True)`, then iterate `client.st
 - [x] 📊 Usage logging (requests + tokens per model in SQLite, via `/v1/usage`; tokens are the cost basis)
 - [x] 🛡️ Structured error codes (see [Error Catalog](docs/ERROR_CATALOG.md))
 - [ ] Deployment, and overall Stability and consistency,still remains.
+
+**Next up** (tracked as specific tasks in [issue #1](https://github.com/Project-Entropy/Entropy/issues/1) — claim one there before starting):
+
+- [ ] 🧪 Automated test suite (none exists yet; several no-API-key tasks are ready to claim)
+- [ ] 🛠️ Tool calling — design first; not implemented yet (no `tools` parameter anywhere)
+- [ ] ⚙️ Configurable generation params (`temperature`/`max_tokens` are currently hardcoded in the adapter)
+- [ ] 🔐 Encrypted provider keys at rest (currently plaintext in local SQLite, by design for demo stage)
+- [ ] 📄 `LICENSE` file (MIT planned; see below)
 
 ---
 
@@ -321,7 +340,9 @@ Each error code maps to exactly one Entropy action: `fail` (stop), `retry` (same
 
 ## 🤝 Contributing
 
-Contributions, ideas, and issues are welcome! This is a learning-in-public project, so beginner-friendly PRs (new adapters, tests, docs) are especially appreciated. 💙
+Contributions, ideas, and issues are welcome! This is a learning-in-public project, so beginner-friendly PRs are especially appreciated. 💙
+
+Rather than picking a broad area, please claim **one specific task** (IDs like `G1`–`G10` / `H1`–`H5`) by commenting on [issue #1](https://github.com/Project-Entropy/Entropy/issues/1) — several good-first-issue tasks need no API key. One task = one PR.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
 
